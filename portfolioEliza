@@ -1,0 +1,2215 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>Елизавета — UGC Creator</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=Caveat:wght@400;700&family=Inter:wght@400;500;600;700;800;900&family=JetBrains+Mono:wght@400;500&display=swap');
+
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+
+  html { width: 100%; height: 100%; }
+
+  body {
+    font-family: 'Cascadia Code', 'Consolas', 'Monaco', 'JetBrains Mono', monospace;
+    color: #fff;
+    background: #1a1a1a;
+    overflow-x: hidden;
+  }
+
+  .edit-btn {
+    position: fixed;
+    top: 16px;
+    right: 16px;
+    z-index: 3000;
+    background: #fff;
+    color: #333;
+    border: none;
+    padding: 10px 20px;
+    border-radius: 20px;
+    font-size: 14px;
+    font-weight: 600;
+    cursor: pointer;
+    box-shadow: 0 2px 10px rgba(0,0,0,0.3);
+    font-family: 'Cascadia Code', 'Consolas', monospace;
+    transition: all 0.2s;
+  }
+
+  .edit-btn:hover { transform: scale(1.05); }
+  .edit-btn.active { background: #4CAF50; color: #fff; }
+
+  .bg-controls {
+    position: fixed;
+    top: 60px;
+    right: 16px;
+    z-index: 3000;
+    display: none;
+    flex-direction: column;
+    gap: 8px;
+    align-items: flex-end;
+  }
+
+  .bg-controls.visible { display: flex; }
+
+  .bg-controls button, .bg-controls label {
+    background: #fff;
+    color: #333;
+    border: none;
+    padding: 8px 16px;
+    border-radius: 20px;
+    font-size: 13px;
+    font-weight: 600;
+    cursor: pointer;
+    box-shadow: 0 2px 10px rgba(0,0,0,0.3);
+    font-family: 'Cascadia Code', 'Consolas', monospace;
+    transition: all 0.2s;
+    display: inline-block;
+    text-decoration: none;
+  }
+
+  .bg-controls button:hover, .bg-controls label:hover { transform: scale(1.05); }
+
+  .bg-controls .zoom-row {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    background: #fff;
+    padding: 6px 12px;
+    border-radius: 20px;
+    box-shadow: 0 2px 10px rgba(0,0,0,0.3);
+  }
+
+  .bg-controls .zoom-row input[type="range"] {
+    width: 120px;
+    accent-color: #4CAF50;
+  }
+
+  .bg-controls .zoom-row span {
+    color: #333;
+    font-size: 12px;
+    font-weight: 600;
+    min-width: 40px;
+    text-align: center;
+  }
+
+  #canvasWrapper {
+    width: 100%;
+    display: flex;
+    justify-content: center;
+    align-items: flex-start;
+  }
+
+  #canvasContainer {
+    transform-origin: top left;
+  }
+
+  #canvas {
+    width: 900px;
+    height: 1900px;
+    background: #8e8b8b;
+    position: relative;
+    overflow: hidden;
+    box-shadow: 0 20px 60px rgba(0,0,0,0.5);
+  }
+
+  #bgLayer {
+    position: absolute;
+    top: 0; left: 0;
+    width: 100%; height: 100%;
+    overflow: hidden;
+    pointer-events: none;
+    z-index: 0;
+  }
+
+  #bgImage {
+    position: absolute;
+    top: 0; left: 0;
+    transform-origin: 0 0;
+    pointer-events: none;
+    user-select: none;
+    -webkit-user-drag: none;
+  }
+
+  .edit-mode #bgLayer {
+    pointer-events: auto;
+    cursor: move;
+  }
+
+  .edit-mode #bgLayer:hover {
+    outline: 2px dashed rgba(76, 175, 80, 0.7);
+    outline-offset: -2px;
+  }
+
+  .block {
+    position: absolute;
+    cursor: default;
+    user-select: none;
+    z-index: 1;
+    transform-origin: top left;
+  }
+
+  .edit-mode .block { cursor: move; }
+
+  .edit-mode .block:hover {
+    outline: 2px solid rgba(255,255,255,0.6);
+    outline-offset: 2px;
+  }
+
+  .edit-mode .block.dragging {
+    opacity: 0.85;
+    z-index: 1000 !important;
+    outline: 2px solid #4CAF50;
+    outline-offset: 2px;
+    box-shadow: 0 8px 24px rgba(0,0,0,0.4);
+  }
+
+  .block-scale-badge {
+    position: absolute;
+    top: -22px;
+    right: 0;
+    background: #4CAF50;
+    color: #fff;
+    padding: 2px 8px;
+    border-radius: 10px;
+    font-size: 11px;
+    font-weight: 700;
+    font-family: 'Cascadia Code', 'Consolas', monospace;
+    display: none;
+    pointer-events: none;
+    white-space: nowrap;
+  }
+
+  .edit-mode .block:hover .block-scale-badge {
+    display: block;
+  }
+
+  .edit-mode .editable-text {
+    cursor: text;
+    user-select: text;
+  }
+
+  .editable-text[contenteditable="true"] {
+    outline: 1.5px dashed rgba(255,200,0,0.8) !important;
+    outline-offset: 2px;
+    background: rgba(255,255,255,0.05);
+  }
+
+  .block[data-type="add-brand"] { display: none; }
+  .edit-mode .block[data-type="add-brand"] { display: block; }
+
+  .avatar {
+    width: 100px;
+    height: 100px;
+    border-radius: 50%;
+    overflow: hidden;
+    background: rgba(255,255,255,0.1);
+    position: relative;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 50px;
+  }
+
+  .avatar img {
+    position: absolute;
+    left: 50%;
+    top: 50%;
+    transform: translate(-50%,-50%);
+  }
+
+  .header-info h1 {
+    font-family: 'Franklin Gothic Heavy', 'Arial Black', 'Impact', sans-serif;
+    font-size: 48px;
+    font-weight: 900;
+    letter-spacing: -1px;
+    line-height: 1;
+    margin-bottom: 6px;
+  }
+
+  .header-info .subtitle {
+    font-family: 'Franklin Gothic Heavy', 'Arial Black', 'Impact', sans-serif;
+    font-size: 18px;
+    font-weight: 700;
+    opacity: 0.95;
+  }
+
+  .social-btn {
+    display: inline-block;
+    border: 1.5px solid rgba(255,255,255,0.6);
+    padding: 7px 22px;
+    border-radius: 6px;
+    font-size: 14px;
+    font-weight: 500;
+    background: transparent;
+    color: #fff;
+    font-family: 'Cascadia Code', 'Consolas', monospace;
+    letter-spacing: 0.5px;
+    text-decoration: none;
+    cursor: pointer;
+    transition: all 0.2s;
+  }
+
+  .social-btn:hover {
+    background: rgba(255,255,255,0.15);
+    border-color: rgba(255,255,255,0.9);
+  }
+
+  .contacts-block {
+    font-family: 'Cascadia Code', 'Consolas', monospace;
+    font-size: 13px;
+    opacity: 0.85;
+    line-height: 1.7;
+  }
+
+  .desc-block {
+    font-family: 'Cascadia Code', 'Consolas', monospace;
+    font-size: 13.5px;
+    line-height: 1.6;
+    opacity: 0.9;
+    max-width: 500px;
+  }
+
+  .reviews-title {
+    font-family: 'The Youngest Script', 'Caveat', cursive;
+    font-size: 56px;
+    font-weight: 700;
+    white-space: nowrap;
+  }
+
+  .arrow-image {
+    width: 120px;
+    height: 120px;
+    pointer-events: none;
+  }
+
+  .arrow-image img {
+    width: 100%;
+    height: 100%;
+    object-fit: contain;
+  }
+
+  .views-box {
+    border: 1.5px solid rgba(255,255,255,0.5);
+    border-radius: 12px;
+    padding: 16px 28px;
+    background: rgba(255,255,255,0.03);
+  }
+
+  .views-box .label {
+    font-family: 'Cascadia Code', 'Consolas', monospace;
+    font-size: 12px;
+    text-transform: uppercase;
+    letter-spacing: 1.5px;
+    opacity: 0.8;
+    margin-bottom: 2px;
+  }
+
+  .views-box .number {
+    font-family: 'Franklin Gothic Heavy', 'Arial Black', 'Impact', sans-serif;
+    font-size: 52px;
+    font-weight: 900;
+    line-height: 1.1;
+  }
+
+  .views-box .date {
+    font-family: 'Cascadia Code', 'Consolas', monospace;
+    font-size: 12px;
+    opacity: 0.7;
+    margin-top: 2px;
+  }
+
+  .section-label {
+    border: 1.5px solid rgba(255,255,255,0.4);
+    border-radius: 8px;
+    padding: 8px 24px;
+    font-family: 'Cascadia Code', 'Consolas', monospace;
+    font-size: 11px;
+    text-transform: uppercase;
+    letter-spacing: 2px;
+    background: rgba(255,255,255,0.08);
+    display: inline-block;
+  }
+
+  .brand-circle {
+    width: 72px;
+    height: 72px;
+    border-radius: 50%;
+    overflow: hidden;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-weight: 700;
+    font-size: 11px;
+    text-align: center;
+    box-shadow: 0 2px 8px rgba(0,0,0,0.15);
+    position: relative;
+  }
+
+  .brand-circle img {
+    position: absolute;
+    left: 50%;
+    top: 50%;
+    transform: translate(-50%,-50%);
+  }
+
+  .brand-circle .brand-text { 
+    padding: 4px; 
+    line-height: 1.1;
+    font-family: 'Franklin Gothic Heavy', 'Arial Black', sans-serif;
+  }
+
+  .add-brand-circle {
+    width: 72px;
+    height: 72px;
+    border-radius: 50%;
+    border: 2px dashed rgba(255,255,255,0.4);
+    background: transparent;
+    color: #fff;
+    font-size: 28px;
+    cursor: pointer;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+  }
+
+  .list-block {
+    font-family: 'Cascadia Code', 'Consolas', monospace;
+    font-size: 12.5px;
+    line-height: 2;
+    opacity: 0.9;
+    letter-spacing: 0.5px;
+    text-align: center;
+    max-width: 700px;
+  }
+
+  .grid-item {
+    width: 240px;
+    height: 320px;
+    background: #f5f0e8;
+    border-radius: 3px;
+    overflow: hidden;
+    position: relative;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+  }
+
+  .grid-item img, .grid-item video {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    display: block;
+  }
+
+  /* ===== VIDEO SOUND BUTTON ===== */
+  .grid-item .video-sound-btn {
+    position: absolute;
+    bottom: 10px;
+    right: 10px;
+    width: 36px;
+    height: 36px;
+    border-radius: 50%;
+    background: rgba(0,0,0,0.6);
+    border: none;
+    color: #fff;
+    font-size: 18px;
+    cursor: pointer;
+    display: none;
+    align-items: center;
+    justify-content: center;
+    z-index: 10;
+    transition: all 0.2s;
+    backdrop-filter: blur(4px);
+    padding: 0;
+    line-height: 1;
+  }
+
+  .grid-item:hover .video-sound-btn {
+    display: flex;
+  }
+
+  .grid-item .video-sound-btn:hover {
+    background: rgba(0,0,0,0.85);
+    transform: scale(1.1);
+  }
+
+  .grid-item .add-media-circle {
+    width: 44px;
+    height: 44px;
+    border-radius: 50%;
+    border: 2px dashed rgba(0,0,0,0.25);
+    background: rgba(255,255,255,0.5);
+    color: #999;
+    font-size: 24px;
+    cursor: pointer;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+  }
+
+  .grid-item .media-type-badge {
+    position: absolute;
+    top: 6px;
+    right: 6px;
+    background: rgba(0,0,0,0.6);
+    color: #fff;
+    padding: 3px 8px;
+    border-radius: 3px;
+    font-size: 10px;
+    font-family: 'Cascadia Code', 'Consolas', monospace;
+  }
+
+  .footer-block {
+    text-align: right;
+    font-family: 'Cascadia Code', 'Consolas', monospace;
+    font-size: 10.5px;
+    opacity: 0.6;
+    line-height: 1.5;
+  }
+
+  .modal-overlay {
+    display: none;
+    position: fixed;
+    top: 0; left: 0; right: 0; bottom: 0;
+    background: rgba(0,0,0,0.6);
+    z-index: 2000;
+    align-items: center;
+    justify-content: center;
+  }
+
+  .modal-overlay.active { display: flex; }
+
+  #cropModal { z-index: 4000; }
+  #passwordModal { z-index: 5000; }
+
+  .modal {
+    background: #fff;
+    color: #333;
+    border-radius: 14px;
+    padding: 28px;
+    max-width: 400px;
+    width: 90%;
+  }
+
+  .modal h3 { 
+    margin-bottom: 14px; 
+    font-size: 17px; 
+    font-weight: 700;
+    font-family: 'Franklin Gothic Heavy', 'Arial Black', sans-serif;
+  }
+
+  .modal input[type="text"], .modal input[type="file"], .modal input[type="password"] {
+    width: 100%;
+    padding: 10px 12px;
+    border: 1px solid #ddd;
+    border-radius: 8px;
+    margin-bottom: 10px;
+    font-size: 14px;
+    font-family: 'Cascadia Code', 'Consolas', monospace;
+    outline: none;
+  }
+
+  .modal input[type="password"] {
+    font-size: 24px;
+    text-align: center;
+    letter-spacing: 8px;
+  }
+
+  .modal input[type="color"] {
+    width: 100%;
+    height: 40px;
+    border: none;
+    border-radius: 8px;
+    cursor: pointer;
+    margin-bottom: 10px;
+    padding: 2px;
+  }
+
+  .modal-buttons {
+    display: flex;
+    gap: 10px;
+    justify-content: flex-end;
+    margin-top: 14px;
+    flex-wrap: wrap;
+  }
+
+  .modal-btn {
+    padding: 8px 20px;
+    border-radius: 8px;
+    border: none;
+    cursor: pointer;
+    font-size: 13px;
+    font-weight: 600;
+    font-family: 'Cascadia Code', 'Consolas', monospace;
+    transition: all 0.2s;
+  }
+
+  .modal-btn.primary { background: #333; color: #fff; }
+  .modal-btn.secondary { background: #eee; color: #333; }
+  .modal-btn.danger { background: #e74c3c; color: #fff; }
+
+  .password-error {
+    color: #e74c3c;
+    font-size: 13px;
+    margin-top: 8px;
+    text-align: center;
+    display: none;
+  }
+
+  .password-error.show { display: block; }
+
+  .crop-area {
+    width: 300px;
+    height: 300px;
+    max-width: 100%;
+    margin: 0 auto 16px;
+    border-radius: 50%;
+    overflow: hidden;
+    position: relative;
+    background: #e8e8e8;
+    cursor: grab;
+    touch-action: none;
+  }
+
+  .crop-area:active { cursor: grabbing; }
+
+  .crop-area img {
+    position: absolute;
+    left: 50%;
+    top: 50%;
+    transform-origin: center;
+    user-select: none;
+    -webkit-user-drag: none;
+    pointer-events: none;
+  }
+
+  .crop-zoom-row {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    margin-bottom: 4px;
+  }
+
+  .crop-zoom-row input[type="range"] {
+    flex: 1;
+    accent-color: #4CAF50;
+  }
+
+  .crop-zoom-row span {
+    font-size: 12px;
+    font-weight: 600;
+    min-width: 44px;
+    text-align: center;
+    color: #666;
+  }
+
+  #textEditor {
+    position: fixed;
+    z-index: 6000;
+    background: #2a2a2a;
+    border: 1px solid #444;
+    border-radius: 12px;
+    padding: 14px;
+    min-width: 280px;
+    max-width: 320px;
+    box-shadow: 0 10px 40px rgba(0,0,0,0.6);
+    display: none;
+    color: #fff;
+    font-family: 'Cascadia Code', 'Consolas', monospace;
+    font-size: 12px;
+  }
+
+  #textEditor.visible { display: block; }
+
+  #textEditor .te-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin-bottom: 10px;
+    padding-bottom: 8px;
+    border-bottom: 1px solid #444;
+  }
+
+  #textEditor .te-header span {
+    font-weight: 700;
+    font-size: 13px;
+  }
+
+  #textEditor .te-close {
+    background: none;
+    border: none;
+    color: #999;
+    font-size: 18px;
+    cursor: pointer;
+    padding: 0 4px;
+    line-height: 1;
+  }
+
+  #textEditor .te-close:hover { color: #fff; }
+
+  .te-row {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    margin-bottom: 8px;
+  }
+
+  .te-row label {
+    min-width: 70px;
+    color: #aaa;
+    font-size: 11px;
+  }
+
+  .te-row input[type="text"], .te-row select {
+    flex: 1;
+    background: #1a1a1a;
+    border: 1px solid #444;
+    color: #fff;
+    padding: 5px 8px;
+    border-radius: 6px;
+    font-size: 12px;
+    font-family: 'Cascadia Code', 'Consolas', monospace;
+    outline: none;
+  }
+
+  .te-row input[type="range"] {
+    flex: 1;
+    accent-color: #4CAF50;
+  }
+
+  .te-row .te-val {
+    min-width: 36px;
+    text-align: right;
+    font-size: 11px;
+    color: #ccc;
+    font-family: 'JetBrains Mono', monospace;
+  }
+
+  .te-row input[type="file"] {
+    flex: 1;
+    font-size: 11px;
+    color: #aaa;
+  }
+
+  .te-row input[type="file"]::file-selector-button {
+    background: #444;
+    color: #fff;
+    border: none;
+    padding: 4px 8px;
+    border-radius: 4px;
+    cursor: pointer;
+    font-size: 11px;
+    margin-right: 6px;
+  }
+
+  .color-wheel-wrap {
+    position: relative;
+    width: 200px;
+    height: 200px;
+    margin: 8px auto;
+    border-radius: 50%;
+    overflow: hidden;
+    cursor: crosshair;
+    border: 2px solid #555;
+  }
+
+  .color-wheel-wrap canvas {
+    width: 100%;
+    height: 100%;
+    display: block;
+  }
+
+  .color-wheel-wrap .cw-indicator {
+    position: absolute;
+    width: 14px;
+    height: 14px;
+    border: 2px solid #fff;
+    border-radius: 50%;
+    pointer-events: none;
+    transform: translate(-50%,-50%);
+    box-shadow: 0 0 4px rgba(0,0,0,0.5);
+  }
+
+  .te-color-preview {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    margin-top: 8px;
+  }
+
+  .te-color-swatch {
+    width: 36px;
+    height: 36px;
+    border-radius: 6px;
+    border: 2px solid #555;
+  }
+
+  .te-color-hex {
+    flex: 1;
+    background: #1a1a1a;
+    border: 1px solid #444;
+    color: #fff;
+    padding: 5px 8px;
+    border-radius: 6px;
+    font-size: 12px;
+    font-family: 'JetBrains Mono', monospace;
+    outline: none;
+  }
+
+  .te-font-list {
+    max-height: 80px;
+    overflow-y: auto;
+    background: #1a1a1a;
+    border: 1px solid #444;
+    border-radius: 6px;
+    margin-top: 4px;
+    padding: 4px;
+  }
+
+  .te-font-item {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    padding: 4px 8px;
+    border-radius: 4px;
+    cursor: pointer;
+    font-size: 11px;
+  }
+
+  .te-font-item:hover { background: #333; }
+
+  .te-font-item .te-font-remove {
+    color: #e74c3c;
+    cursor: pointer;
+    font-size: 14px;
+    padding: 0 4px;
+  }
+
+  .te-font-item .te-font-name {
+    flex: 1;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .notification {
+    position: fixed;
+    bottom: 30px;
+    left: 50%;
+    transform: translateX(-50%) translateY(100px);
+    background: #333;
+    color: #fff;
+    padding: 12px 24px;
+    border-radius: 10px;
+    font-size: 14px;
+    z-index: 5000;
+    transition: transform 0.3s;
+    box-shadow: 0 4px 20px rgba(0,0,0,0.3);
+  }
+
+  .notification.show { transform: translateX(-50%) translateY(0); }
+
+  #avatarInput, #brandImageInput, #mediaFileInput, #arrowInput, #bgInput, #fontFileInput { display: none; }
+</style>
+</head>
+<body>
+
+<button class="edit-btn" id="editBtn" onclick="requestEdit()">✏️ Редактировать</button>
+
+<div class="bg-controls" id="bgControls">
+  <label for="bgInput">🖼️ Изменить фон</label>
+  <div class="zoom-row">
+    <span>🔍</span>
+    <input type="range" id="bgZoom" min="0.3" max="5" step="0.05" value="1">
+    <span id="bgZoomValue">100%</span>
+  </div>
+  <button onclick="resetBg()">↺ Сбросить фон</button>
+  <button onclick="resetAll()" style="background:#e74c3c;color:#fff;">↺ Сбросить всё</button>
+</div>
+
+<input type="file" id="avatarInput" accept="image/*">
+<input type="file" id="brandImageInput" accept="image/*">
+<input type="file" id="mediaFileInput" accept="image/*,video/*">
+<input type="file" id="arrowInput" accept="image/*">
+<input type="file" id="bgInput" accept="image/*">
+<input type="file" id="fontFileInput" accept=".ttf,.otf,.woff,.woff2" multiple>
+
+<div id="canvasWrapper">
+  <div id="canvasContainer">
+    <div id="canvas">
+
+      <div id="bgLayer">
+        <img id="bgImage" src="" alt="" style="display:none;">
+      </div>
+
+      <div class="block" id="block-avatar" style="left:70px;top:40px;" data-type="avatar" data-scale="1">
+        <div class="block-scale-badge">100%</div>
+        <div class="avatar" onclick="changeAvatar(event)">
+          <img src="" alt="" id="avatarImg" style="display:none;">
+          <span id="avatarPlaceholder">👤</span>
+        </div>
+      </div>
+
+      <div class="block" id="block-title" style="left:195px;top:35px;" data-type="title" data-scale="1">
+        <div class="block-scale-badge">100%</div>
+        <div class="header-info">
+          <h1 class="editable-text" contenteditable="false">Елизавета</h1>
+          <div class="subtitle editable-text" contenteditable="false">UGC creator • съёмка для брендов</div>
+        </div>
+      </div>
+
+      <div class="block" id="block-social1" style="left:195px;top:150px;" data-type="social" data-scale="1">
+        <div class="block-scale-badge">100%</div>
+        <a class="social-btn editable-text" contenteditable="false"
+           href="https://www.instagram.com/elizavetapronina__?gwpx=MTVhYTN3YThjNzNpdw%3D%3D&utm_source=qr"
+           target="_blank" rel="noopener noreferrer">Instagram*</a>
+      </div>
+      <div class="block" id="block-social2" style="left:345px;top:150px;" data-type="social" data-scale="1">
+        <div class="block-scale-badge">100%</div>
+        <a class="social-btn editable-text" contenteditable="false"
+           href="https://www.tiktok.com/@elizavetapr?_r=1"
+           target="_blank" rel="noopener noreferrer">Tik Tok</a>
+      </div>
+      <div class="block" id="block-social3" style="left:460px;top:150px;" data-type="social" data-scale="1">
+        <div class="block-scale-badge">100%</div>
+        <a class="social-btn editable-text" contenteditable="false"
+           href="https://youtube.com/@elizavetapronina8598?si=NnsmhBmK3wNtzn54"
+           target="_blank" rel="noopener noreferrer">YouTube</a>
+      </div>
+
+      <div class="block" id="block-contacts" style="left:195px;top:210px;" data-type="contacts" data-scale="1">
+        <div class="block-scale-badge">100%</div>
+        <div class="contacts-block">
+          <div class="editable-text" contenteditable="false">Telegram: @grimmmed</div>
+          <div class="editable-text" contenteditable="false">Почта: elizabethpr@mail.ru</div>
+        </div>
+      </div>
+
+      <div class="block" id="block-desc1" style="left:70px;top:300px;" data-type="desc" data-scale="1">
+        <div class="block-scale-badge">100%</div>
+        <div class="desc-block">
+          <p class="editable-text" contenteditable="false">Снимаю на iPhone 13 Pro (свет + звук), монтирую в CapCut, отлично чувствую себя в кадре.</p>
+        </div>
+      </div>
+
+      <div class="block" id="block-desc2" style="left:70px;top:360px;" data-type="desc" data-scale="1">
+        <div class="block-scale-badge">100%</div>
+        <div class="desc-block">
+          <p class="editable-text" contenteditable="false">Мои охваты: от 800 до 2000 просмотров на видео, топовый ролик набрал 55К!</p>
+        </div>
+      </div>
+
+      <div class="block" id="block-reviews-title" style="left:70px;top:450px;" data-type="reviews-title" data-scale="1">
+        <div class="block-scale-badge">100%</div>
+        <div class="reviews-title editable-text" contenteditable="false">Обзоры без фильтров</div>
+      </div>
+
+      <div class="block" id="block-arrow" style="left:490px;top:430px;" data-type="arrow" data-scale="1">
+        <div class="block-scale-badge">100%</div>
+        <div class="arrow-image" onclick="changeArrow(event)">
+          <img src="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 200 200' fill='none'%3E%3Cpath d='M20 20 C80 10, 170 30, 180 100 C185 140, 160 170, 120 180 C100 185, 80 180, 60 170' stroke='%23f5f0e8' stroke-width='5' stroke-linecap='round' fill='none'/%3E%3Cpath d='M75 155 L55 172 L70 185' stroke='%23f5f0e8' stroke-width='5' stroke-linecap='round' stroke-linejoin='round' fill='none'/%3E%3C/svg%3E" alt="стрелка" id="arrowImg">
+        </div>
+      </div>
+
+      <div class="block" id="block-views" style="left:130px;top:530px;" data-type="views" data-scale="1">
+        <div class="block-scale-badge">100%</div>
+        <div class="views-box">
+          <div class="label editable-text" contenteditable="false">ПРОСМОТРЫ • 30 дней</div>
+          <div class="number editable-text" contenteditable="false">60,7 тыс</div>
+          <div class="date editable-text" contenteditable="false">14.11–13.12/2026</div>
+        </div>
+      </div>
+
+      <div class="block" id="block-brands-label" style="left:290px;top:680px;" data-type="label" data-scale="1">
+        <div class="block-scale-badge">100%</div>
+        <div class="section-label editable-text" contenteditable="false">Бренды с которыми работала</div>
+      </div>
+
+      <div class="block" id="block-brand1" style="left:170px;top:740px;" data-type="brand" data-brand-id="1" data-scale="1">
+        <div class="block-scale-badge">100%</div>
+        <div class="brand-circle" style="background:#2b4fc4;" onclick="editBrand(this, event)">
+          <span class="brand-text" style="color:#fff; font-size:13px; font-weight:800;">VOIS</span>
+        </div>
+      </div>
+      <div class="block" id="block-brand2" style="left:255px;top:740px;" data-type="brand" data-brand-id="2" data-scale="1">
+        <div class="block-scale-badge">100%</div>
+        <div class="brand-circle" style="background:#fff;" onclick="editBrand(this, event)">
+          <span class="brand-text" style="color:#2d8a4e; font-size:11px; font-weight:700;">99.9</span>
+        </div>
+      </div>
+      <div class="block" id="block-brand3" style="left:340px;top:740px;" data-type="brand" data-brand-id="3" data-scale="1">
+        <div class="block-scale-badge">100%</div>
+        <div class="brand-circle" style="background:#222;" onclick="editBrand(this, event)">
+          <span class="brand-text" style="color:#fff; font-size:14px;">●</span>
+        </div>
+      </div>
+      <div class="block" id="block-brand4" style="left:425px;top:740px;" data-type="brand" data-brand-id="4" data-scale="1">
+        <div class="block-scale-badge">100%</div>
+        <div class="brand-circle" style="background:#e91e7b;" onclick="editBrand(this, event)">
+          <span class="brand-text" style="color:#fff; font-size:10px; font-weight:800;">SUPERPET</span>
+        </div>
+      </div>
+      <div class="block" id="block-brand5" style="left:510px;top:740px;" data-type="brand" data-brand-id="5" data-scale="1">
+        <div class="block-scale-badge">100%</div>
+        <div class="brand-circle" style="background:#fff;" onclick="editBrand(this, event)">
+          <span class="brand-text" style="color:#333; font-size:12px; font-weight:700;">Harly</span>
+        </div>
+      </div>
+      <div class="block" id="block-add-brand" style="left:595px;top:740px;" data-type="add-brand">
+        <button class="add-brand-circle" onclick="addBrand(event)">+</button>
+      </div>
+
+      <div class="block" id="block-formats-label" style="left:340px;top:870px;" data-type="label" data-scale="1">
+        <div class="block-scale-badge">100%</div>
+        <div class="section-label editable-text" contenteditable="false">Форматы</div>
+      </div>
+
+      <div class="block" id="block-formats-list" style="left:60px;top:920px;" data-type="list" data-scale="1">
+        <div class="block-scale-badge">100%</div>
+        <div class="list-block editable-text" contenteditable="false">
+          ОБЗОР • РАСПАКОВКА • ИНТЕГРАЦИЮ В СВОЙ КОНТЕНТ<br>
+          • ПОДБОРКА • ДО И ПОСЛЕ • ГОВОРЯЩАЯ ГОЛОВА •
+        </div>
+      </div>
+
+      <div class="block" id="block-niches-label" style="left:360px;top:1010px;" data-type="label" data-scale="1">
+        <div class="block-scale-badge">100%</div>
+        <div class="section-label editable-text" contenteditable="false">Ниши</div>
+      </div>
+
+      <div class="block" id="block-niches-list" style="left:60px;top:1060px;" data-type="list" data-scale="1">
+        <div class="block-scale-badge">100%</div>
+        <div class="list-block editable-text" contenteditable="false">
+          ОДЕЖДА • АКСЕССУАРЫ • КОСМЕТИКА • ПИТОМЦЫ<br>
+          • ДОМ • ЛАЙФСТАЙЛ • ФИТНЕС • ЗДОРОВЬЕ •
+        </div>
+      </div>
+
+      <div class="block" id="block-grid1" style="left:70px;top:1140px;" data-type="grid" data-grid-id="0" data-scale="1">
+        <div class="block-scale-badge">100%</div>
+        <div class="grid-item" onclick="addMediaToGrid(this, event)">
+          <span class="add-media-circle">+</span>
+        </div>
+      </div>
+      <div class="block" id="block-grid2" style="left:330px;top:1140px;" data-type="grid" data-grid-id="1" data-scale="1">
+        <div class="block-scale-badge">100%</div>
+        <div class="grid-item" onclick="addMediaToGrid(this, event)">
+          <span class="add-media-circle">+</span>
+        </div>
+      </div>
+      <div class="block" id="block-grid3" style="left:590px;top:1140px;" data-type="grid" data-grid-id="2" data-scale="1">
+        <div class="block-scale-badge">100%</div>
+        <div class="grid-item" onclick="addMediaToGrid(this, event)">
+          <span class="add-media-circle">+</span>
+        </div>
+      </div>
+      <div class="block" id="block-grid4" style="left:70px;top:1480px;" data-type="grid" data-grid-id="3" data-scale="1">
+        <div class="block-scale-badge">100%</div>
+        <div class="grid-item" onclick="addMediaToGrid(this, event)">
+          <span class="add-media-circle">+</span>
+        </div>
+      </div>
+      <div class="block" id="block-grid5" style="left:330px;top:1480px;" data-type="grid" data-grid-id="4" data-scale="1">
+        <div class="block-scale-badge">100%</div>
+        <div class="grid-item" onclick="addMediaToGrid(this, event)">
+          <span class="add-media-circle">+</span>
+        </div>
+      </div>
+      <div class="block" id="block-grid6" style="left:590px;top:1480px;" data-type="grid" data-grid-id="5" data-scale="1">
+        <div class="block-scale-badge">100%</div>
+        <div class="grid-item" onclick="addMediaToGrid(this, event)">
+          <span class="add-media-circle">+</span>
+        </div>
+      </div>
+
+      <div class="block" id="block-footer" style="left:520px;top:1860px;" data-type="footer" data-scale="1">
+        <div class="block-scale-badge">100%</div>
+        <div class="footer-block">
+          *Meta Platforms Inc.<br>
+          признана экстремистской организацией на территории РФ
+        </div>
+      </div>
+
+    </div>
+  </div>
+</div>
+
+<div class="modal-overlay" id="passwordModal">
+  <div class="modal">
+    <h3>🔐 Доступ к редактированию</h3>
+    <p style="font-size:13px;color:#666;margin-bottom:12px;">Введите код доступа</p>
+    <input type="password" id="passwordInput" placeholder="••••" maxlength="4" autocomplete="off">
+    <div class="password-error" id="passwordError">Неверный код</div>
+    <div class="modal-buttons">
+      <button class="modal-btn secondary" onclick="closePasswordModal()">Отмена</button>
+      <button class="modal-btn primary" onclick="checkPassword()">Войти</button>
+    </div>
+  </div>
+</div>
+
+<div class="modal-overlay" id="brandModal">
+  <div class="modal">
+    <h3 id="brandModalTitle">Добавить бренд</h3>
+    <input type="text" id="brandName" placeholder="Название бренда">
+    <label style="font-size:12px;color:#666;margin-bottom:4px;display:block;">Цвет фона:</label>
+    <input type="color" id="brandColor" value="#333333">
+    <label style="font-size:12px;color:#666;margin-bottom:4px;display:block;">Логотип (фото):</label>
+    <input type="file" id="brandImage" accept="image/*">
+    <div id="logoHint" style="font-size:12px;color:#4CAF50;margin-bottom:6px;display:none;">✓ Логотип выбран — нажми «Сохранить»</div>
+    <div class="modal-buttons">
+      <button class="modal-btn danger" id="brandDeleteBtn" onclick="deleteBrand()" style="display:none;">Удалить</button>
+      <button class="modal-btn secondary" onclick="closeBrandModal()">Отмена</button>
+      <button class="modal-btn primary" onclick="saveBrand()">Сохранить</button>
+    </div>
+  </div>
+</div>
+
+<div class="modal-overlay" id="mediaModal">
+  <div class="modal">
+    <h3>Добавить медиа</h3>
+    <p style="font-size:12px;color:#888;margin-bottom:12px;">Поддерживаются фото и видео</p>
+    <input type="file" id="mediaFile" accept="image/*,video/*">
+    <div class="modal-buttons">
+      <button class="modal-btn danger" id="mediaDeleteBtn" onclick="deleteMedia()" style="display:none;">Удалить</button>
+      <button class="modal-btn secondary" onclick="closeMediaModal()">Отмена</button>
+      <button class="modal-btn primary" onclick="saveMedia()">Сохранить</button>
+    </div>
+  </div>
+</div>
+
+<div class="modal-overlay" id="cropModal">
+  <div class="modal">
+    <h3>Кадрирование под кружок</h3>
+    <div class="crop-area" id="cropArea">
+      <img id="cropImg" src="" alt="">
+    </div>
+    <div class="crop-zoom-row">
+      <span style="font-size:16px;">🔍</span>
+      <input type="range" id="cropZoom" min="1" max="4" step="0.01" value="1">
+      <span id="cropZoomValue">100%</span>
+    </div>
+    <p style="font-size:12px;color:#999;text-align:center;margin-bottom:6px;">Двигай картинку мышкой, масштаб ползунком</p>
+    <div class="modal-buttons">
+      <button class="modal-btn secondary" onclick="closeCropper()">Отмена</button>
+      <button class="modal-btn primary" onclick="applyCrop()">Сохранить</button>
+    </div>
+  </div>
+</div>
+
+<div id="textEditor">
+  <div class="te-header">
+    <span>🎨 Форматирование текста</span>
+    <button class="te-close" onclick="closeTextEditor()">✕</button>
+  </div>
+
+  <div class="te-row">
+    <label>Шрифт:</label>
+    <select id="teFontFamily">
+      <option value="'Franklin Gothic Heavy','Arial Black',sans-serif">Franklin Gothic Heavy</option>
+      <option value="'Cascadia Code','Consolas',monospace">Cascadia Code</option>
+      <option value="'The Youngest Script','Caveat',cursive">The Youngest Script</option>
+      <option value="'Inter',sans-serif">Inter</option>
+      <option value="'Caveat',cursive">Caveat</option>
+      <option value="'JetBrains Mono',monospace">JetBrains Mono</option>
+      <option value="Arial,sans-serif">Arial</option>
+      <option value="Georgia,serif">Georgia</option>
+      <option value="Times New Roman,serif">Times New Roman</option>
+      <option value="Verdana,sans-serif">Verdana</option>
+    </select>
+  </div>
+
+  <div class="te-row">
+    <label>Загрузить:</label>
+    <input type="file" id="teFontFile" accept=".ttf,.otf,.woff,.woff2">
+  </div>
+
+  <div id="teFontList" class="te-font-list" style="display:none;"></div>
+
+  <div class="te-row">
+    <label>Размер:</label>
+    <input type="range" id="teFontSize" min="8" max="200" value="16" step="1">
+    <span class="te-val" id="teFontSizeVal">16px</span>
+  </div>
+
+  <div class="te-row">
+    <label>Толщина:</label>
+    <input type="range" id="teFontWeight" min="100" max="900" value="400" step="100">
+    <span class="te-val" id="teFontWeightVal">400</span>
+  </div>
+
+  <div class="te-row">
+    <label>Цвет:</label>
+    <input type="color" id="teColorSimple" value="#ffffff">
+  </div>
+
+  <div style="margin-top:10px;">
+    <label style="font-size:11px;color:#aaa;">Колесо цвета:</label>
+    <div class="color-wheel-wrap" id="colorWheelWrap">
+      <canvas id="colorWheel" width="400" height="400"></canvas>
+      <div class="cw-indicator" id="cwIndicator"></div>
+    </div>
+    <div class="te-color-preview">
+      <div class="te-color-swatch" id="teColorSwatch" style="background:#fff;"></div>
+      <input type="text" class="te-color-hex" id="teColorHex" value="#ffffff" maxlength="7">
+    </div>
+  </div>
+</div>
+
+<div class="notification" id="notification"></div>
+
+<script>
+  const EDIT_CODE = '5324';
+
+  let isEditMode = false;
+  let draggedBlock = null;
+  let dragOffsetX = 0, dragOffsetY = 0;
+  let dragStartX = 0, dragStartY = 0;
+  let isDragging = false;
+  let currentBrandBlock = null;
+  let currentGridBlock = null;
+  let brandIdCounter = 6;
+  let currentScale = 1;
+
+  let bgState = { src: null, x: 0, y: 0, scale: 1, naturalWidth: 0, naturalHeight: 0 };
+  let isDraggingBg = false;
+  let bgDragStartX = 0, bgDragStartY = 0;
+  let bgDragOffsetX = 0, bgDragOffsetY = 0;
+
+  const CROP_SIZE = 300;
+  let cropState = { src: null, natW: 0, natH: 0, x: 0, y: 0, userScale: 1 };
+  let cropCallback = null;
+
+  let avatarCrop = null;
+  let brandCrops = {};
+  let pendingBrandCrop = null;
+
+  let customFonts = [];
+  let currentTextEl = null;
+
+  const CANVAS_WIDTH = 900;
+  const CANVAS_HEIGHT = 1900;
+
+  function requestEdit() {
+    if (isEditMode) {
+      closeTextEditor();
+      toggleEdit();
+    } else {
+      document.getElementById('passwordInput').value = '';
+      document.getElementById('passwordError').classList.remove('show');
+      document.getElementById('passwordModal').classList.add('active');
+      setTimeout(() => document.getElementById('passwordInput').focus(), 100);
+    }
+  }
+
+  function checkPassword() {
+    const input = document.getElementById('passwordInput').value;
+    if (input === EDIT_CODE) {
+      closePasswordModal();
+      toggleEdit();
+    } else {
+      document.getElementById('passwordError').classList.add('show');
+      document.getElementById('passwordInput').value = '';
+      document.getElementById('passwordInput').focus();
+    }
+  }
+
+  function closePasswordModal() {
+    document.getElementById('passwordModal').classList.remove('active');
+  }
+
+  document.getElementById('passwordInput').addEventListener('keydown', function(e) {
+    if (e.key === 'Enter') checkPassword();
+  });
+
+  document.getElementById('passwordModal').addEventListener('click', function(e) {
+    if (e.target === this) closePasswordModal();
+  });
+
+  function fitCanvas() {
+    const container = document.getElementById('canvasContainer');
+    const wrapper = document.getElementById('canvasWrapper');
+    const body = document.body;
+
+    const padding = 20;
+    const availableWidth = window.innerWidth - padding;
+    const availableHeight = window.innerHeight;
+
+    const scaleByWidth = availableWidth / CANVAS_WIDTH;
+    const scaleByHeight = availableHeight / CANVAS_HEIGHT;
+
+    const isMobile = window.innerWidth < 900;
+
+    if (isMobile) {
+      currentScale = Math.min(scaleByWidth, scaleByHeight);
+      body.style.overflowY = 'hidden';
+      body.style.height = '100vh';
+      wrapper.style.paddingTop = '0';
+      wrapper.style.height = '100vh';
+    } else {
+      currentScale = scaleByWidth;
+      const scaledHeight = CANVAS_HEIGHT * currentScale;
+      const paddingTop = 80;
+      body.style.overflowY = 'auto';
+      body.style.height = 'auto';
+      body.style.minHeight = '100vh';
+      wrapper.style.paddingTop = paddingTop + 'px';
+      wrapper.style.height = (scaledHeight + paddingTop) + 'px';
+    }
+
+    container.style.transform = `scale(${currentScale})`;
+    container.style.width = (CANVAS_WIDTH * currentScale) + 'px';
+    container.style.height = (CANVAS_HEIGHT * currentScale) + 'px';
+  }
+
+  window.addEventListener('resize', fitCanvas);
+  window.addEventListener('load', fitCanvas);
+
+  document.addEventListener('wheel', function(e) {
+    if (!isEditMode) return;
+    const block = e.target.closest('.block');
+    if (!block) return;
+    if (document.activeElement && document.activeElement.isContentEditable) return;
+
+    e.preventDefault();
+    const delta = e.deltaY > 0 ? -0.05 : 0.05;
+    let s = parseFloat(block.dataset.scale || 1);
+    s = Math.max(0.3, Math.min(3, s + delta));
+    block.dataset.scale = s;
+    block.style.transform = `scale(${s})`;
+    const badge = block.querySelector('.block-scale-badge');
+    if (badge) badge.textContent = Math.round(s * 100) + '%';
+  }, { passive: false });
+
+  function openCropper(src, callback) {
+    cropCallback = callback;
+    const img = document.getElementById('cropImg');
+    img.onload = function() {
+      cropState.src = src;
+      cropState.natW = img.naturalWidth;
+      cropState.natH = img.naturalHeight;
+      cropState.x = 0;
+      cropState.y = 0;
+      cropState.userScale = 1;
+      img.style.width = cropState.natW + 'px';
+      img.style.height = cropState.natH + 'px';
+      document.getElementById('cropZoom').value = 1;
+      renderCrop();
+      document.getElementById('cropModal').classList.add('active');
+    };
+    img.src = src;
+  }
+
+  function cropBaseScale() {
+    return CROP_SIZE / Math.min(cropState.natW, cropState.natH);
+  }
+
+  function renderCrop() {
+    const img = document.getElementById('cropImg');
+    const s = cropBaseScale() * cropState.userScale;
+    img.style.transform = `translate(-50%,-50%) translate(${cropState.x}px, ${cropState.y}px) scale(${s})`;
+    document.getElementById('cropZoomValue').textContent = Math.round(cropState.userScale * 100) + '%';
+  }
+
+  function clampCrop() {
+    const s = cropBaseScale() * cropState.userScale;
+    const dispW = cropState.natW * s;
+    const dispH = cropState.natH * s;
+    const maxX = Math.max(0, (dispW - CROP_SIZE) / 2);
+    const maxY = Math.max(0, (dispH - CROP_SIZE) / 2);
+    cropState.x = Math.min(maxX, Math.max(-maxX, cropState.x));
+    cropState.y = Math.min(maxY, Math.max(-maxY, cropState.y));
+  }
+
+  const cropArea = document.getElementById('cropArea');
+  let cropDragStartX = 0, cropDragStartY = 0, cropOffX = 0, cropOffY = 0;
+
+  cropArea.addEventListener('mousedown', function(e) {
+    e.preventDefault();
+    cropDragStartX = e.clientX; cropDragStartY = e.clientY;
+    cropOffX = cropState.x; cropOffY = cropState.y;
+    document.addEventListener('mousemove', cropDragMove);
+    document.addEventListener('mouseup', cropDragEnd);
+  });
+
+  cropArea.addEventListener('touchstart', function(e) {
+    e.preventDefault();
+    const t = e.touches[0];
+    cropDragStartX = t.clientX; cropDragStartY = t.clientY;
+    cropOffX = cropState.x; cropOffY = cropState.y;
+    document.addEventListener('touchmove', cropDragMove, { passive: false });
+    document.addEventListener('touchend', cropDragEnd);
+  }, { passive: false });
+
+  function cropDragMove(e) {
+    const clientX = e.touches ? e.touches[0].clientX : e.clientX;
+    const clientY = e.touches ? e.touches[0].clientY : e.clientY;
+    cropState.x = cropOffX + (clientX - cropDragStartX);
+    cropState.y = cropOffY + (clientY - cropDragStartY);
+    clampCrop();
+    renderCrop();
+  }
+
+  function cropDragEnd() {
+    document.removeEventListener('mousemove', cropDragMove);
+    document.removeEventListener('mouseup', cropDragEnd);
+    document.removeEventListener('touchmove', cropDragMove);
+    document.removeEventListener('touchend', cropDragEnd);
+  }
+
+  document.getElementById('cropZoom').addEventListener('input', function(e) {
+    cropState.userScale = parseFloat(e.target.value);
+    clampCrop();
+    renderCrop();
+  });
+
+  function closeCropper() {
+    document.getElementById('cropModal').classList.remove('active');
+    cropCallback = null;
+  }
+
+  function applyCrop() {
+    const data = {
+      src: cropState.src,
+      natW: cropState.natW,
+      natH: cropState.natH,
+      x: cropState.x,
+      y: cropState.y,
+      userScale: cropState.userScale
+    };
+    document.getElementById('cropModal').classList.remove('active');
+    if (cropCallback) cropCallback(data);
+    cropCallback = null;
+  }
+
+  function applyCropToElement(imgEl, crop, size) {
+    const ratio = size / CROP_SIZE;
+    const base = size / Math.min(crop.natW, crop.natH);
+    const s = base * crop.userScale;
+    imgEl.src = crop.src;
+    imgEl.style.display = 'block';
+    imgEl.style.width = crop.natW + 'px';
+    imgEl.style.height = crop.natH + 'px';
+    imgEl.style.transform = `translate(-50%,-50%) translate(${crop.x * ratio}px, ${crop.y * ratio}px) scale(${s})`;
+  }
+
+  function renderAvatar() {
+    const img = document.getElementById('avatarImg');
+    const ph = document.getElementById('avatarPlaceholder');
+    if (avatarCrop) {
+      applyCropToElement(img, avatarCrop, 100);
+      ph.style.display = 'none';
+    } else {
+      img.style.display = 'none';
+      ph.style.display = 'block';
+    }
+  }
+
+  function renderBrandCircle(circle, blockId) {
+    const crop = brandCrops[blockId];
+    if (crop) {
+      circle.innerHTML = '';
+      const img = document.createElement('img');
+      applyCropToElement(img, crop, 72);
+      circle.appendChild(img);
+    }
+  }
+
+  function updateBgTransform() {
+    const img = document.getElementById('bgImage');
+    img.style.transform = `translate(${bgState.x}px, ${bgState.y}px) scale(${bgState.scale})`;
+    document.getElementById('bgZoom').value = bgState.scale;
+    document.getElementById('bgZoomValue').textContent = Math.round(bgState.scale * 100) + '%';
+  }
+
+  function setBgImage(src) {
+    const img = document.getElementById('bgImage');
+    img.onload = function() {
+      bgState.src = src;
+      bgState.naturalWidth = img.naturalWidth;
+      bgState.naturalHeight = img.naturalHeight;
+      bgState.x = 0;
+      bgState.y = 0;
+      bgState.scale = CANVAS_WIDTH / img.naturalWidth;
+      updateBgTransform();
+      saveBgState();
+    };
+    img.src = src;
+    img.style.display = 'block';
+  }
+
+  function resetBg() {
+    bgState = { src: null, x: 0, y: 0, scale: 1, naturalWidth: 0, naturalHeight: 0 };
+    const img = document.getElementById('bgImage');
+    img.src = '';
+    img.style.display = 'none';
+    document.getElementById('canvas').style.background = '#8e8b8b';
+    updateBgTransform();
+    saveBgState();
+    showNotification('Фон сброшен');
+  }
+
+  function saveBgState() {
+    try { localStorage.setItem('portfolio-bg', JSON.stringify(bgState)); } catch (e) {}
+  }
+
+  function loadBgState() {
+    try {
+      const saved = localStorage.getItem('portfolio-bg');
+      if (saved) {
+        bgState = JSON.parse(saved);
+        if (bgState.src) {
+          const img = document.getElementById('bgImage');
+          img.onload = function() {
+            bgState.naturalWidth = img.naturalWidth;
+            bgState.naturalHeight = img.naturalHeight;
+            updateBgTransform();
+          };
+          img.src = bgState.src;
+          img.style.display = 'block';
+        }
+      }
+    } catch (e) {}
+  }
+
+  const bgLayer = document.getElementById('bgLayer');
+
+  bgLayer.addEventListener('mousedown', function(e) {
+    if (!isEditMode) return;
+    e.preventDefault(); e.stopPropagation();
+    isDraggingBg = true;
+    bgDragStartX = e.clientX; bgDragStartY = e.clientY;
+    bgDragOffsetX = bgState.x; bgDragOffsetY = bgState.y;
+  });
+
+  bgLayer.addEventListener('touchstart', function(e) {
+    if (!isEditMode) return;
+    e.preventDefault(); e.stopPropagation();
+    const t = e.touches[0];
+    isDraggingBg = true;
+    bgDragStartX = t.clientX; bgDragStartY = t.clientY;
+    bgDragOffsetX = bgState.x; bgDragOffsetY = bgState.y;
+  }, { passive: false });
+
+  document.addEventListener('mousemove', function(e) {
+    if (!isDraggingBg) return;
+    e.preventDefault();
+    bgState.x = bgDragOffsetX + (e.clientX - bgDragStartX) / currentScale;
+    bgState.y = bgDragOffsetY + (e.clientY - bgDragStartY) / currentScale;
+    updateBgTransform();
+  });
+
+  document.addEventListener('touchmove', function(e) {
+    if (!isDraggingBg) return;
+    const t = e.touches[0];
+    bgState.x = bgDragOffsetX + (t.clientX - bgDragStartX) / currentScale;
+    bgState.y = bgDragOffsetY + (t.clientY - bgDragStartY) / currentScale;
+    updateBgTransform();
+  }, { passive: false });
+
+  document.addEventListener('mouseup', function() {
+    if (isDraggingBg) { isDraggingBg = false; saveBgState(); }
+  });
+
+  document.addEventListener('touchend', function() {
+    if (isDraggingBg) { isDraggingBg = false; saveBgState(); }
+  });
+
+  document.getElementById('bgZoom').addEventListener('input', function(e) {
+    const newScale = parseFloat(e.target.value);
+    const centerX = CANVAS_WIDTH / 2;
+    const centerY = CANVAS_HEIGHT / 2;
+    const ratio = newScale / bgState.scale;
+    bgState.x = centerX - (centerX - bgState.x) * ratio;
+    bgState.y = centerY - (centerY - bgState.y) * ratio;
+    bgState.scale = newScale;
+    updateBgTransform();
+  });
+
+  document.getElementById('bgZoom').addEventListener('change', saveBgState);
+
+  document.getElementById('bgInput').addEventListener('change', function(e) {
+    if (e.target.files && e.target.files[0]) {
+      const reader = new FileReader();
+      reader.onload = function(ev) {
+        setBgImage(ev.target.result);
+        showNotification('Фон установлен');
+      };
+      reader.readAsDataURL(e.target.files[0]);
+    }
+  });
+
+  function resetAll() {
+    try {
+      localStorage.removeItem('portfolio-positions');
+      localStorage.removeItem('portfolio-bg');
+    } catch (e) {}
+    location.reload();
+  }
+
+  function loadSavedPositions() {
+    try {
+      const saved = localStorage.getItem('portfolio-positions');
+      if (saved) {
+        const positions = JSON.parse(saved);
+        positions.forEach(pos => {
+          const block = document.getElementById(pos.id);
+          if (block) {
+            block.style.left = pos.left;
+            block.style.top = pos.top;
+            if (pos.scale) {
+              block.dataset.scale = pos.scale;
+              block.style.transform = `scale(${pos.scale})`;
+              const badge = block.querySelector('.block-scale-badge');
+              if (badge) badge.textContent = Math.round(pos.scale * 100) + '%';
+            }
+          }
+        });
+      }
+    } catch (e) {}
+  }
+
+  function savePositions() {
+    try {
+      const positions = [];
+      document.querySelectorAll('#canvas .block').forEach(block => {
+        positions.push({
+          id: block.id,
+          left: block.style.left,
+          top: block.style.top,
+          scale: parseFloat(block.dataset.scale || 1)
+        });
+      });
+      localStorage.setItem('portfolio-positions', JSON.stringify(positions));
+    } catch (e) {}
+  }
+
+  function toggleEdit() {
+    isEditMode = !isEditMode;
+    const canvas = document.getElementById('canvas');
+    const btn = document.getElementById('editBtn');
+    const bgControls = document.getElementById('bgControls');
+
+    if (isEditMode) {
+      canvas.classList.add('edit-mode');
+      btn.textContent = '✅ Готово';
+      btn.classList.add('active');
+      bgControls.classList.add('visible');
+      document.querySelectorAll('.editable-text').forEach(el => el.setAttribute('contenteditable', 'true'));
+      document.querySelectorAll('.social-btn').forEach(link => {
+        link.style.pointerEvents = 'none';
+      });
+    } else {
+      canvas.classList.remove('edit-mode');
+      btn.textContent = '✏️ Редактировать';
+      btn.classList.remove('active');
+      bgControls.classList.remove('visible');
+      document.querySelectorAll('.editable-text').forEach(el => el.setAttribute('contenteditable', 'false'));
+      document.querySelectorAll('.social-btn').forEach(link => {
+        link.style.pointerEvents = 'auto';
+      });
+      closeTextEditor();
+      savePositions();
+    }
+  }
+
+  document.addEventListener('mousedown', dragStart);
+  document.addEventListener('touchstart', dragStart, { passive: false });
+  document.addEventListener('mousemove', dragMove);
+  document.addEventListener('touchmove', dragMove, { passive: false });
+  document.addEventListener('mouseup', dragEnd);
+  document.addEventListener('touchend', dragEnd);
+
+  function dragStart(e) {
+    if (!isEditMode) return;
+    const block = e.target.closest('.block');
+    if (!block) return;
+    if (e.target.tagName === 'BUTTON' || e.target.closest('button')) return;
+    if (e.target.tagName === 'INPUT') return;
+    if (e.target.classList.contains('editable-text')) return;
+
+    e.preventDefault();
+    draggedBlock = block;
+    const rect = block.getBoundingClientRect();
+    const clientX = e.touches ? e.touches[0].clientX : e.clientX;
+    const clientY = e.touches ? e.touches[0].clientY : e.clientY;
+
+    dragOffsetX = (clientX - rect.left) / currentScale;
+    dragOffsetY = (clientY - rect.top) / currentScale;
+    dragStartX = clientX;
+    dragStartY = clientY;
+    isDragging = false;
+  }
+
+  function dragMove(e) {
+    if (!draggedBlock) return;
+    const clientX = e.touches ? e.touches[0].clientX : e.clientX;
+    const clientY = e.touches ? e.touches[0].clientY : e.clientY;
+
+    const deltaX = Math.abs(clientX - dragStartX);
+    const deltaY = Math.abs(clientY - dragStartY);
+
+    if (!isDragging && (deltaX > 5 || deltaY > 5)) {
+      isDragging = true;
+      draggedBlock.classList.add('dragging');
+    }
+
+    if (!isDragging) return;
+    e.preventDefault();
+
+    const canvas = document.getElementById('canvas');
+    const canvasRect = canvas.getBoundingClientRect();
+
+    const newX = (clientX - canvasRect.left) / currentScale - dragOffsetX;
+    const newY = (clientY - canvasRect.top) / currentScale - dragOffsetY;
+
+    draggedBlock.style.left = newX + 'px';
+    draggedBlock.style.top = newY + 'px';
+  }
+
+  function dragEnd() {
+    if (draggedBlock) {
+      draggedBlock.classList.remove('dragging');
+      draggedBlock = null;
+      isDragging = false;
+    }
+  }
+
+  function changeAvatar(e) {
+    if (!isEditMode) return;
+    e.stopPropagation();
+    document.getElementById('avatarInput').click();
+  }
+
+  document.getElementById('avatarInput').addEventListener('change', function(e) {
+    if (e.target.files && e.target.files[0]) {
+      const reader = new FileReader();
+      reader.onload = function(ev) {
+        openCropper(ev.target.result, function(data) {
+          avatarCrop = data;
+          renderAvatar();
+          showNotification('Аватар обновлён');
+        });
+      };
+      reader.readAsDataURL(e.target.files[0]);
+      e.target.value = '';
+    }
+  });
+
+  function changeArrow(e) {
+    if (!isEditMode) return;
+    e.stopPropagation();
+    document.getElementById('arrowInput').click();
+  }
+
+  document.getElementById('arrowInput').addEventListener('change', function(e) {
+    if (e.target.files && e.target.files[0]) {
+      const reader = new FileReader();
+      reader.onload = function(ev) {
+        document.getElementById('arrowImg').src = ev.target.result;
+      };
+      reader.readAsDataURL(e.target.files[0]);
+      e.target.value = '';
+    }
+  });
+
+  function addBrand(e) {
+    if (!isEditMode) return;
+    e.stopPropagation();
+    currentBrandBlock = null;
+    pendingBrandCrop = null;
+    document.getElementById('logoHint').style.display = 'none';
+    document.getElementById('brandModalTitle').textContent = 'Добавить бренд';
+    document.getElementById('brandName').value = '';
+    document.getElementById('brandColor').value = '#333333';
+    document.getElementById('brandImage').value = '';
+    document.getElementById('brandDeleteBtn').style.display = 'none';
+    document.getElementById('brandModal').classList.add('active');
+  }
+
+  function editBrand(circleEl, e) {
+    if (!isEditMode) return;
+    e.stopPropagation();
+    currentBrandBlock = circleEl.closest('.block');
+    pendingBrandCrop = null;
+    document.getElementById('logoHint').style.display = 'none';
+    document.getElementById('brandModalTitle').textContent = 'Редактировать бренд';
+    document.getElementById('brandDeleteBtn').style.display = 'block';
+
+    const textEl = circleEl.querySelector('.brand-text');
+    document.getElementById('brandName').value = textEl ? textEl.textContent.trim() : '';
+
+    const bg = circleEl.style.background || circleEl.style.backgroundColor;
+    document.getElementById('brandColor').value = bg ? rgbToHex(bg) : '#333333';
+    document.getElementById('brandImage').value = '';
+    document.getElementById('brandModal').classList.add('active');
+  }
+
+  document.getElementById('brandImage').addEventListener('change', function(e) {
+    if (e.target.files && e.target.files[0]) {
+      const reader = new FileReader();
+      reader.onload = function(ev) {
+        openCropper(ev.target.result, function(data) {
+          pendingBrandCrop = data;
+          document.getElementById('logoHint').style.display = 'block';
+        });
+      };
+      reader.readAsDataURL(e.target.files[0]);
+      e.target.value = '';
+    }
+  });
+
+  function closeBrandModal() {
+    document.getElementById('brandModal').classList.remove('active');
+    currentBrandBlock = null;
+    pendingBrandCrop = null;
+  }
+
+  function saveBrand() {
+    const name = document.getElementById('brandName').value.trim();
+    const color = document.getElementById('brandColor').value;
+    const canvas = document.getElementById('canvas');
+
+    if (currentBrandBlock) {
+      const circle = currentBrandBlock.querySelector('.brand-circle');
+      const blockId = currentBrandBlock.id;
+      circle.style.background = color;
+
+      if (pendingBrandCrop) {
+        brandCrops[blockId] = pendingBrandCrop;
+        renderBrandCircle(circle, blockId);
+      } else if (!brandCrops[blockId]) {
+        const textColor = (color === '#ffffff' || color === '#fff') ? '#333' : '#fff';
+        circle.innerHTML = `<span class="brand-text" style="color:${textColor}; font-size:11px; font-weight:700;">${name || 'Бренд'}</span>`;
+      }
+    } else {
+      const addBlock = document.getElementById('block-add-brand');
+      const block = document.createElement('div');
+      block.className = 'block';
+      block.id = 'block-brand' + brandIdCounter;
+      block.style.left = (parseInt(addBlock.style.left) - 85) + 'px';
+      block.style.top = addBlock.style.top;
+      block.dataset.type = 'brand';
+      block.dataset.brandId = brandIdCounter;
+      block.dataset.scale = 1;
+
+      const circle = document.createElement('div');
+      circle.className = 'brand-circle';
+      circle.style.background = color;
+      circle.onclick = function(ev) { editBrand(this, ev); };
+
+      if (pendingBrandCrop) {
+        brandCrops[block.id] = pendingBrandCrop;
+        renderBrandCircle(circle, block.id);
+      } else {
+        const textColor = (color === '#ffffff' || color === '#fff') ? '#333' : '#fff';
+        circle.innerHTML = `<span class="brand-text" style="color:${textColor}; font-size:11px; font-weight:700;">${name || 'Бренд'}</span>`;
+      }
+
+      const badge = document.createElement('div');
+      badge.className = 'block-scale-badge';
+      badge.textContent = '100%';
+      block.appendChild(badge);
+      block.appendChild(circle);
+      canvas.appendChild(block);
+      brandIdCounter++;
+    }
+
+    closeBrandModal();
+    showNotification('Бренд сохранён');
+  }
+
+  function deleteBrand() {
+    if (currentBrandBlock) {
+      delete brandCrops[currentBrandBlock.id];
+      currentBrandBlock.remove();
+    }
+    closeBrandModal();
+    showNotification('Бренд удалён');
+  }
+
+  function addMediaToGrid(itemEl, e) {
+    if (!isEditMode) return;
+    e.stopPropagation();
+    currentGridBlock = itemEl.closest('.block');
+    const hasMedia = itemEl.querySelector('img') || itemEl.querySelector('video');
+    document.getElementById('mediaDeleteBtn').style.display = hasMedia ? 'block' : 'none';
+    document.getElementById('mediaFile').value = '';
+    document.getElementById('mediaModal').classList.add('active');
+  }
+
+  function closeMediaModal() {
+    document.getElementById('mediaModal').classList.remove('active');
+    currentGridBlock = null;
+  }
+
+  function saveMedia() {
+    const fileInput = document.getElementById('mediaFile');
+    if (!fileInput.files || !fileInput.files[0]) { closeMediaModal(); return; }
+
+    const file = fileInput.files[0];
+    const item = currentGridBlock.querySelector('.grid-item');
+    const isVideo = file.type.startsWith('video/');
+
+    const reader = new FileReader();
+    reader.onload = function(e) {
+      item.innerHTML = '';
+      if (isVideo) {
+        const video = document.createElement('video');
+        video.src = e.target.result;
+        video.muted = true;
+        video.autoplay = true;
+        video.loop = true;
+        video.playsInline = true;
+        video.style.cssText = 'width:100%;height:100%;object-fit:cover;display:block;';
+        item.appendChild(video);
+
+        // Кнопка звука
+        const soundBtn = document.createElement('button');
+        soundBtn.className = 'video-sound-btn';
+        soundBtn.innerHTML = '🔇';
+        soundBtn.title = 'Включить звук';
+        soundBtn.onclick = function(ev) {
+          ev.stopPropagation();
+          video.muted = !video.muted;
+          soundBtn.innerHTML = video.muted ? '🔇' : '🔊';
+          soundBtn.title = video.muted ? 'Включить звук' : 'Выключить звук';
+        };
+        item.appendChild(soundBtn);
+
+        // Пытаемся запустить
+        video.play().catch(() => {
+          // Если autoplay заблокирован — ждём первого клика
+          item.addEventListener('click', function() { video.play(); }, { once: true });
+        });
+
+        const badge = document.createElement('span');
+        badge.className = 'media-type-badge';
+        badge.textContent = '🎬 ВИДЕО';
+        item.appendChild(badge);
+      } else {
+        const img = document.createElement('img');
+        img.src = e.target.result;
+        item.appendChild(img);
+        const badge = document.createElement('span');
+        badge.className = 'media-type-badge';
+        badge.textContent = '📷 ФОТО';
+        item.appendChild(badge);
+      }
+    };
+    reader.readAsDataURL(file);
+    closeMediaModal();
+    showNotification('Медиа добавлено');
+  }
+
+  function deleteMedia() {
+    const item = currentGridBlock.querySelector('.grid-item');
+    item.innerHTML = '<span class="add-media-circle">+</span>';
+    closeMediaModal();
+    showNotification('Медиа удалено');
+  }
+
+  function rgbToHex(rgb) {
+    if (rgb.startsWith('#')) return rgb;
+    const match = rgb.match(/\d+/g);
+    if (!match) return '#333333';
+    return '#' + match.slice(0, 3).map(x => parseInt(x).toString(16).padStart(2, '0')).join('');
+  }
+
+  function showNotification(text) {
+    const n = document.getElementById('notification');
+    n.textContent = text;
+    n.classList.add('show');
+    setTimeout(() => n.classList.remove('show'), 2500);
+  }
+
+  document.querySelectorAll('.modal-overlay').forEach(overlay => {
+    overlay.addEventListener('click', function(e) {
+      if (e.target === this && this.id !== 'cropModal' && this.id !== 'passwordModal') this.classList.remove('active');
+    });
+  });
+
+  // ===== TEXT EDITOR =====
+  const textEditor = document.getElementById('textEditor');
+  const teFontFamily = document.getElementById('teFontFamily');
+  const teFontSize = document.getElementById('teFontSize');
+  const teFontSizeVal = document.getElementById('teFontSizeVal');
+  const teFontWeight = document.getElementById('teFontWeight');
+  const teFontWeightVal = document.getElementById('teFontWeightVal');
+  const teColorSimple = document.getElementById('teColorSimple');
+  const teColorHex = document.getElementById('teColorHex');
+  const teColorSwatch = document.getElementById('teColorSwatch');
+  const colorWheelCanvas = document.getElementById('colorWheel');
+  const cwIndicator = document.getElementById('cwIndicator');
+  const colorWheelWrap = document.getElementById('colorWheelWrap');
+  const teFontFile = document.getElementById('teFontFile');
+  const teFontList = document.getElementById('teFontList');
+
+  function drawColorWheel() {
+    const ctx = colorWheelCanvas.getContext('2d');
+    const w = colorWheelCanvas.width;
+    const h = colorWheelCanvas.height;
+    const cx = w / 2, cy = h / 2;
+    const radius = w / 2;
+
+    for (let y = 0; y < h; y++) {
+      for (let x = 0; x < w; x++) {
+        const dx = x - cx;
+        const dy = y - cy;
+        const dist = Math.sqrt(dx * dx + dy * dy);
+        if (dist > radius) continue;
+
+        let hue = (Math.atan2(dy, dx) * 180 / Math.PI + 360) % 360;
+        let sat = (dist / radius) * 100;
+        const [r, g, b] = hslToRgb(hue / 360, sat / 100, 0.5);
+        ctx.fillStyle = `rgb(${r},${g},${b})`;
+        ctx.fillRect(x, y, 1, 1);
+      }
+    }
+  }
+
+  function hslToRgb(h, s, l) {
+    let r, g, b;
+    if (s === 0) {
+      r = g = b = l;
+    } else {
+      const hue2rgb = (p, q, t) => {
+        if (t < 0) t += 1;
+        if (t > 1) t -= 1;
+        if (t < 1/6) return p + (q - p) * 6 * t;
+        if (t < 1/2) return q;
+        if (t < 2/3) return p + (q - p) * (2/3 - t) * 6;
+        return p;
+      };
+      const q = l < 0.5 ? l * (1 + s) : l + s - l * s;
+      const p = 2 * l - q;
+      r = hue2rgb(p, q, h + 1/3);
+      g = hue2rgb(p, q, h);
+      b = hue2rgb(p, q, h - 1/3);
+    }
+    return [Math.round(r * 255), Math.round(g * 255), Math.round(b * 255)];
+  }
+
+  function rgbToHexStr(r, g, b) {
+    return '#' + [r, g, b].map(x => x.toString(16).padStart(2, '0')).join('');
+  }
+
+  function hexToRgb(hex) {
+    const m = hex.match(/^#?([0-9a-f]{2})([0-9a-f]{2})([0-9a-f]{2})$/i);
+    if (!m) return [255, 255, 255];
+    return [parseInt(m[1], 16), parseInt(m[2], 16), parseInt(m[3], 16)];
+  }
+
+  function pickColorFromWheel(clientX, clientY) {
+    const rect = colorWheelWrap.getBoundingClientRect();
+    const x = clientX - rect.left;
+    const y = clientY - rect.top;
+    const cx = rect.width / 2;
+    const cy = rect.height / 2;
+    const dx = x - cx;
+    const dy = y - cy;
+    const dist = Math.sqrt(dx * dx + dy * dy);
+    const maxR = rect.width / 2;
+
+    if (dist > maxR) return;
+
+    let hue = (Math.atan2(dy, dx) * 180 / Math.PI + 360) % 360;
+    let sat = (dist / maxR) * 100;
+    const [r, g, b] = hslToRgb(hue / 360, sat / 100, 0.5);
+    const hex = rgbToHexStr(r, g, b);
+
+    applyColorToText(hex);
+    updateColorUI(hex, x, y);
+  }
+
+  function updateColorUI(hex, x, y) {
+    teColorSimple.value = hex;
+    teColorHex.value = hex;
+    teColorSwatch.style.background = hex;
+    if (x !== undefined && y !== undefined) {
+      cwIndicator.style.left = x + 'px';
+      cwIndicator.style.top = y + 'px';
+    }
+  }
+
+  function applyColorToText(hex) {
+    if (currentTextEl) {
+      currentTextEl.style.color = hex;
+    }
+  }
+
+  let cwDragging = false;
+  colorWheelWrap.addEventListener('mousedown', function(e) {
+    e.preventDefault();
+    cwDragging = true;
+    pickColorFromWheel(e.clientX, e.clientY);
+  });
+  document.addEventListener('mousemove', function(e) {
+    if (cwDragging) pickColorFromWheel(e.clientX, e.clientY);
+  });
+  document.addEventListener('mouseup', function() { cwDragging = false; });
+
+  colorWheelWrap.addEventListener('touchstart', function(e) {
+    e.preventDefault();
+    cwDragging = true;
+    const t = e.touches[0];
+    pickColorFromWheel(t.clientX, t.clientY);
+  }, { passive: false });
+  document.addEventListener('touchmove', function(e) {
+    if (cwDragging) {
+      const t = e.touches[0];
+      pickColorFromWheel(t.clientX, t.clientY);
+    }
+  }, { passive: false });
+  document.addEventListener('touchend', function() { cwDragging = false; });
+
+  teColorSimple.addEventListener('input', function(e) {
+    applyColorToText(e.target.value);
+    updateColorUI(e.target.value);
+  });
+
+  teColorHex.addEventListener('change', function(e) {
+    let hex = e.target.value.trim();
+    if (!hex.startsWith('#')) hex = '#' + hex;
+    if (/^#[0-9a-f]{6}$/i.test(hex)) {
+      applyColorToText(hex);
+      updateColorUI(hex);
+    }
+  });
+
+  teFontSize.addEventListener('input', function(e) {
+    const val = e.target.value;
+    teFontSizeVal.textContent = val + 'px';
+    if (currentTextEl) currentTextEl.style.fontSize = val + 'px';
+  });
+
+  teFontWeight.addEventListener('input', function(e) {
+    const val = e.target.value;
+    teFontWeightVal.textContent = val;
+    if (currentTextEl) currentTextEl.style.fontWeight = val;
+  });
+
+  teFontFamily.addEventListener('change', function(e) {
+    if (currentTextEl) currentTextEl.style.fontFamily = e.target.value;
+  });
+
+  teFontFile.addEventListener('change', function(e) {
+    const files = Array.from(e.target.files);
+    files.forEach(file => {
+      const reader = new FileReader();
+      reader.onload = function(ev) {
+        const fontName = file.name.replace(/\.[^.]+$/, '').replace(/[^a-zA-Z0-9]/g, '_');
+        const fontFace = new FontFace(fontName, ev.target.result);
+        fontFace.load().then(function(loadedFace) {
+          document.fonts.add(loadedFace);
+          customFonts.push({ name: fontName, data: ev.target.result });
+
+          const opt = document.createElement('option');
+          opt.value = `'${fontName}'`;
+          opt.textContent = file.name;
+          teFontFamily.appendChild(opt);
+          teFontFamily.value = `'${fontName}'`;
+
+          if (currentTextEl) currentTextEl.style.fontFamily = `'${fontName}'`;
+
+          renderFontList();
+          showNotification('Шрифт загружен: ' + file.name);
+        }).catch(function(err) {
+          showNotification('Ошибка загрузки шрифта');
+        });
+      };
+      reader.readAsArrayBuffer(file);
+    });
+    e.target.value = '';
+  });
+
+  function renderFontList() {
+    if (customFonts.length === 0) {
+      teFontList.style.display = 'none';
+      return;
+    }
+    teFontList.style.display = 'block';
+    teFontList.innerHTML = '';
+    customFonts.forEach((f, i) => {
+      const item = document.createElement('div');
+      item.className = 'te-font-item';
+      item.innerHTML = `<span class="te-font-name" style="font-family:'${f.name}';font-size:13px;">${f.name}</span><span class="te-font-remove" data-i="${i}">✕</span>`;
+      item.querySelector('.te-font-name').addEventListener('click', function() {
+        teFontFamily.value = `'${f.name}'`;
+        if (currentTextEl) currentTextEl.style.fontFamily = `'${f.name}'`;
+      });
+      item.querySelector('.te-font-remove').addEventListener('click', function(ev) {
+        ev.stopPropagation();
+        customFonts.splice(i, 1);
+        Array.from(teFontFamily.options).forEach(opt => {
+          if (opt.value === `'${f.name}'`) teFontFamily.removeChild(opt);
+        });
+        renderFontList();
+      });
+      teFontList.appendChild(item);
+    });
+  }
+
+  function openTextEditor(el, event) {
+    if (!isEditMode) return;
+    currentTextEl = el;
+
+    const cs = window.getComputedStyle(el);
+    const fontFamily = cs.fontFamily;
+    const fontSize = parseFloat(cs.fontSize);
+    const fontWeight = parseInt(cs.fontWeight) || 400;
+    const color = rgbToHexStr(...hexToRgb(rgbToHex(cs.color)));
+
+    teFontFamily.value = fontFamily;
+    teFontSize.value = Math.round(fontSize);
+    teFontSizeVal.textContent = Math.round(fontSize) + 'px';
+    teFontWeight.value = fontWeight;
+    teFontWeightVal.textContent = fontWeight;
+    teColorSimple.value = color;
+    teColorHex.value = color;
+    teColorSwatch.style.background = color;
+
+    const rect = el.getBoundingClientRect();
+    let left = rect.right + 10;
+    let top = rect.top;
+    if (left + 320 > window.innerWidth) left = rect.left - 330;
+    if (top + 500 > window.innerHeight) top = window.innerHeight - 520;
+    if (top < 10) top = 10;
+    if (left < 10) left = 10;
+
+    textEditor.style.left = left + 'px';
+    textEditor.style.top = top + 'px';
+    textEditor.classList.add('visible');
+
+    drawColorWheel();
+  }
+
+  function closeTextEditor() {
+    textEditor.classList.remove('visible');
+    currentTextEl = null;
+  }
+
+  document.addEventListener('click', function(e) {
+    if (!isEditMode) return;
+    const el = e.target.closest('.editable-text');
+    if (el && !textEditor.contains(el)) {
+      e.stopPropagation();
+      openTextEditor(el, e);
+    }
+  });
+
+  document.addEventListener('mousedown', function(e) {
+    if (textEditor.classList.contains('visible') && !textEditor.contains(e.target) && !e.target.classList.contains('editable-text')) {
+      closeTextEditor();
+    }
+  });
+
+  window.addEventListener('load', function() {
+    loadSavedPositions();
+    loadBgState();
+  });
+</script>
+
+</body>
+</html>
